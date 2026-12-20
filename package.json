@@ -1,0 +1,29 @@
+{
+	"name": "@mailflare/plugin-sheets",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./pages": "./src/pages.tsx",
+		"./routes": "./src/routes.ts",
+		"./ui": "./src/ui.tsx"
+	},
+	"mailflare": {
+		"id": "sheets",
+		"name": "Sheets",
+		"kind": "app",
+		"description": "Spreadsheets you can share, with live calculation, history and reviewed imports from Mail.",
+		"author": "Cowork Inc",
+		"repository": "coworkinc/sheets",
+		"mailflare": ">=0.6.2",
+		"sdk": "^1.0.0",
+		"isolated": true,
+		"uses": { "app-email": "^1.0.0" },
+		"tables": ["sheets_workbooks", "sheets_blocks", "sheets_ops", "sheets_access", "sheets_comments", "sheets_proposals", "sheets_presence"],
+		"app": { "href": "/sheets", "menu": true, "order": 65, "routes": ["sheets"], "pages": ["/sheets"] }
+	},
+	"dependencies": { "@mailflare/plugin-sdk": "*" },
+	"peerDependencies": { "drizzle-orm": "*", "next": "*", "react": "*", "react-dom": "*", "zod": "*" },
+	"license": "AGPL-3.0-only"
+}

@@ -1,0 +1,7 @@
+[role=grid] {
+  color: var(--color-neutral-800)
+}
+
+[role=grid] .font-semibold {
+  color: var(--color-neutral-900)
+}
