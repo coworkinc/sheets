@@ -57,3 +57,12 @@ This example builds a dedicated Docker instance with SQLite and storage in a per
 1. In the `plugins` object of the installation's `mailflare.config.json`, add `"coworkinc/sheets": "0.1.0"`. Keep your existing entries and landing page. If `plugins` is empty or missing, first list the plugins your installation uses, because a nonempty list becomes the complete list for the build.
 2. Rebuild and redeploy the installation. For a source-built Docker deployment, use the two commands above. On other runtimes, use your usual Mailflare build and deployment process. Mailflare downloads the tagged plugin and applies its database migrations.
 3. Open **Sheets** from the apps menu or visit `/sheets`. If Sheets is switched off, turn it on in **Admin → System**. Keep Email enabled if you want to import from messages or use mail merge. See the [Mailflare plugin installation guide](https://github.com/coworkinc/mailflare/blob/main/docs/releasing-a-plugin.md#install-a-release).
+
+## Browser tests
+
+With Sheets enabled and checked out at `packages/plugin-sheets`, run these commands from the Mailflare checkout. The suite seeds a demo account, so use disposable local storage.
+
+```sh
+npx playwright install chromium
+MAILFLARE_TEST_STATE_PATH="$(mktemp -d)" npm run test:e2e -- --config packages/plugin-sheets/playwright.config.cts
+```
