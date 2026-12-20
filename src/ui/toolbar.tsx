@@ -12,6 +12,8 @@ import {
 	ClipboardText, Copy, Eraser, Eye, EyeOff, FileSpreadsheet, Globe2, Hash, HelpCircle, Info, Keyboard, ListChecks,
 	MathOperations, Maximize2, Note, PaintRoller, Printer, Redo2, Scissors, SelectionAll, Settings, Settings2, Shuffle,
 	Sigma, Smiley, Sparkles, Square, Tag, TextAlignJustify, ZoomIn,
+	GridFour,
+	CellMerge,
 } from "@mailflare/plugin-sdk/host/components/icons";
 import { cellId, MAX_COLS, MAX_ROWS, rectArea, type Rect } from "../engine/address";
 import { DEFAULT_NUMBER_DECIMALS, formatValue, NUMBER_FORMATS, type NumFmt } from "../engine/format";
@@ -46,6 +48,7 @@ import { functionCategoryIcon, NUMBER_MENU_ICONS } from "./toolbar-menu-icons";
 import type { SheetsToolbarProps, SheetToolbarAction, ToolbarCommand, ToolbarOption } from "./toolbar-types";
 import { FUNCTION_CATEGORIES, NUMBER_FORMAT_EXAMPLES, NUMBER_FORMAT_LABELS, QUICK_FUNCTIONS, SHEET_CURRENCIES, SHEET_FONT_SIZES, SHEET_ZOOM_LEVELS, TOOLBAR_BUTTON } from "./toolbar-utils";
 import { DecimalNuberIcon } from "./toolbarIcon";
+import { PaintBucketIcon } from "@phosphor-icons/react/dist/ssr";
 
 export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilter, focusGrid, gridMenu, closeGridMenu, zoom, setZoom, showGridlines, setShowGridlines, addTab, renameWorkbook, openHistory, openShare, openComment, insertFunction, menusHidden, setMenusHidden, viewOptions, setViewOption, showComments, selectTab, onVersionNamed, onShowMailSource, onEmailLink, onAsk, onReview, openImage }: SheetsToolbarProps) {
 	const t = useT();
@@ -73,6 +76,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 			else if (event.ctrlKey && !event.altKey && !event.shiftKey && event.code === "Backquote") setViewOption("formulas", !viewOptions.formulas);
 			else if (event.shiftKey && !mod && !event.altKey && event.code === "F2" && (editable || active?.note)) setCommandDialog("note");
 			else if (event.ctrlKey && event.shiftKey && event.code === "KeyF") setMenusHidden(!menusHidden);
+			else if (mod && !event.altKey && !event.shiftKey && event.code === "KeyF") open("findInSheet");
 			else if (mod && !event.altKey && !event.shiftKey && event.code === "KeyK" && editable) open("link");
 			else if (mod && event.altKey && event.code === "KeyM" && wb.meta.role !== "viewer") openComment();
 			else return;
@@ -220,8 +224,9 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 	const rotationCustomItem = <DropdownMenuItem icon={<Settings2 className="size-4" />} onSelect={() => setPicker("rotation")}>{t("Custom angle…")}</DropdownMenuItem>;
 	const zoomCustomItem = <DropdownMenuItem icon={<ZoomIn className="size-4" />} onSelect={() => setPicker("zoom")}>{t("Custom zoom…")}</DropdownMenuItem>;
 	const menusLabel = menusHidden ? t("Show menus") : t("Hide menus");
+	const findCommand: ToolbarCommand = { id: "find-in-sheet", label: t("Find in sheet"), icon: <Search className="size-4" />, onSelect: () => open("findInSheet") };
+	const replaceCommand: ToolbarCommand = { id: "find", label: t("Find and replace"), icon: <Search className="size-4" />, onSelect: () => open("find") };
 	const editActions: SheetToolbarAction[] = [
-		{ id: "find", label: t("Find and replace"), icon: <Search className="size-4" />, onSelect: () => open("find") },
 		{ id: "undo", label: t("Undo"), icon: <Undo2 className="size-4" />, onSelect: wb.undo, disabled: !wb.canUndo },
 		{ id: "redo", label: t("Redo"), icon: <Redo2 className="size-4" />, onSelect: wb.redo, disabled: !wb.canRedo },
 		{ id: "print", label: t("Print tab"), icon: <Printer className="size-4" />, onSelect: print },
@@ -242,8 +247,8 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 		{ id: "underline", label: t("Underline"), icon: <Underline className="size-4" />, disabled: !editable, pressed: !!activeStyle?.u, onSelect: () => toggle("u") },
 	];
 	const borderActions: SheetToolbarAction[] = [
-		{ id: "border", label: activeStyle?.bd || activeStyle?.edges ? t("Remove borders") : t("Borders"), icon: <Table className={cn("size-4", (activeStyle?.bd || activeStyle?.edges) && "text-accent")} />, disabled: !editable, onSelect: () => activeStyle?.edges ? applyBorders("clear") : toggle("bd") },
-		{ id: "merge", label: t("Merge cells"), icon: <Columns2 className="size-4" />, disabled: !editable, onSelect: () => (active && (tab.merges ?? []).some((item) => overlaps(item.rect, rect)) ? unmerge() : merge()) },
+		{ id: "border", label: activeStyle?.bd || activeStyle?.edges ? t("Remove borders") : t("Borders"), icon: <GridFour className={cn("size-4", (activeStyle?.bd || activeStyle?.edges) && "text-accent")} />, disabled: !editable, onSelect: () => activeStyle?.edges ? applyBorders("clear") : toggle("bd") },
+		{ id: "merge", label: t("Merge cells"), icon: <CellMerge className="size-4" />, disabled: !editable, onSelect: () => (active && (tab.merges ?? []).some((item) => overlaps(item.rect, rect)) ? unmerge() : merge()) },
 	];
 	const wrapActions: SheetToolbarAction[] = [
 		{ id: "wrap", label: activeStyle?.w ? t("Do not wrap text") : t("Wrap text"), icon: <CornerDownRight className={cn("size-4", activeStyle?.w && "text-accent")} />, disabled: !editable, onSelect: () => selectWrap(activeStyle?.w ? "clip" : "wrap") },
@@ -421,7 +426,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 		...fileCommands, fileImportCommand, detailsCommand, settingsCommand, copyLinkCommand, emailLinkCommand, trashCommand, printSelectionCommand, ...clipboardCommands, ...specialPastes, ...rowAndColumnDeletion, ...fillCommands, ...viewCommands, ...freezeCommands,
 		...viewToggles.map(({ option, label, icon, checked, onChange }) => ({ id: option, label: t(checked ? "Hide {item}" : "Show {item}", { item: label }), icon, onSelect: () => onChange(!checked) })),
 		checkboxCommand, dropdownCommand, emojiCommand, noteCommand, alternateCommand, spellingCommand, recalculateCommand, ...sortCommands, ...dataCommands, ...helpCommands, ...assistantCommands, ...(cleanupCommand ? [cleanupCommand] : []), reviewCommand,
-		...editActions, ...insertActions, ...filterActions, ...numberActions, ...emphasisActions, ...wrapActions,
+		findCommand, replaceCommand, ...editActions, ...insertActions, ...filterActions, ...numberActions, ...emphasisActions, borderActions[0], ...wrapActions,
 		...numberOptions.map((option) => ({ ...option, id: `number-${option.id}`, label: t("Number format: {format}", { format: option.label }), disabled: !editable })),
 		...fontOptions.map((option) => ({ ...option, id: `font-${option.id}`, label: t("Font: {font}", { font: option.label }), disabled: !editable })),
 		...sizeOptions.map((option) => ({ ...option, id: `font-size-${option.id}`, label: t("Font size: {size}", { size: option.label }), disabled: !editable })),
@@ -432,7 +437,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 		...BORDER_PLACEMENTS.map(({ value, label, needs }) => ({ id: `border-${value}`, label: t(label), icon: <Table className="size-4" />, disabled: !editable || (needs === "wide" && !wide) || (needs === "tall" && !tall) || (needs === "area" && !wide && !tall), onSelect: () => applyBorders(value) })),
 		...CELL_COLOURS.flatMap((colour) => [
 			{ id: `ink-${colour}`, label: t("Text colour: {colour}", { colour: t(COLOUR_LABEL[colour]) }), icon: <FileType className={cn("size-4", CELL_INK[colour])} />, onSelect: () => tone("c", colour), disabled: !editable },
-			{ id: `fill-${colour}`, label: t("Fill colour: {colour}", { colour: t(COLOUR_LABEL[colour]) }), icon: <PaintRoller className={cn("size-4", CELL_INK[colour])} />, onSelect: () => tone("bg", colour), disabled: !editable },
+			{ id: `fill-${colour}`, label: t("Fill colour: {colour}", { colour: t(COLOUR_LABEL[colour]) }), icon: <PaintBucketIcon className={cn("size-4", CELL_INK[colour])} />, onSelect: () => tone("bg", colour), disabled: !editable },
 		]),
 		{ id: "ink-default", icon: <FileType className="size-4" />, label: t("Default text colour"), onSelect: () => tone("c", undefined), disabled: !editable },
 		{ id: "fill-none", icon: <CircleX className="size-4" />, label: t("No fill colour"), onSelect: () => tone("bg", undefined), disabled: !editable },
@@ -463,7 +468,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 		{ id: "clear-filter", icon: <CircleX className="size-4" />, label: t("Clear filter"), disabled: !hasFilter, onSelect: clearFilter },
 		{ id: "sort-ascending", icon: <ArrowDown className="size-4" />, label: t("Sort A to Z by this column"), disabled: !editable, onSelect: () => sort(false) },
 		{ id: "sort-descending", icon: <ArrowUp className="size-4" />, label: t("Sort Z to A by this column"), disabled: !editable, onSelect: () => sort(true) },
-		{ id: "merge-all", icon: <SelectionAll className="size-4" />, label: t("Merge all"), disabled: !editable || (!wide && !tall), onSelect: () => merge() },
+		{ id: "merge-all", icon: <CellMerge className="size-4" />, label: t("Merge all"), disabled: !editable || (!wide && !tall), onSelect: () => merge() },
 		{ id: "merge-horizontally", icon: <ArrowsLeftRight className="size-4" />, label: t("Merge horizontally"), disabled: !editable || !wide, onSelect: () => merge("horizontal") },
 		{ id: "merge-vertically", icon: <ArrowsDownUp className="size-4" />, label: t("Merge vertically"), disabled: !editable || !tall, onSelect: () => merge("vertical") },
 		{ id: "unmerge", icon: <Columns2 className="size-4" />, label: t("Unmerge cells"), disabled: !editable || !(tab.merges ?? []).some((item) => overlaps(item.rect, rect)), onSelect: unmerge },
@@ -529,7 +534,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 					<FormattingSubmenu label={t("Fill")} icon={<ArrowDownToLine className="size-4" />} disabled={!editable}><MenuCommandItems commands={fillCommands} /></FormattingSubmenu>
 					<FormattingSubmenu label={t("Delete")} icon={<Trash2 className="size-4" />} disabled={!editable}><MenuCommandItems commands={[...rowAndColumnDeletion, ...shiftCommands.slice(2)]} /></FormattingSubmenu>
 					<DropdownMenuSeparator />
-					<DropdownMenuItem icon={<Search className="size-4" />} onSelect={() => open("find")}>{t("Find and replace")}</DropdownMenuItem>
+					<MenuCommandItems commands={[findCommand, replaceCommand]} />
 					<DropdownMenuItem icon={<SelectionAll className="size-4" />} onSelect={() => { setSel(wholeSheet()); focusGrid(); }}>{t("Select all")}</DropdownMenuItem>
 					<DropdownMenuItem icon={<Eraser className="size-4" />} disabled={!editable} onSelect={() => run(clearOps(tab.id, rect, cells), t("Clear"))}>{t("Clear values")}</DropdownMenuItem>
 					<DropdownMenuItem icon={<RemoveFormatting className="size-4" />} disabled={!editable} onSelect={() => run(formatOps(tab.id, rect, { s: null, n: null, d: null }), t("Clear formatting"))}>{t("Clear formatting")}</DropdownMenuItem>
@@ -598,8 +603,8 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 					</DropdownMenuSub>
 					<FormattingSubmenu label={t("Text wrapping")} icon={<CornerDownRight className="size-4" />} disabled={!editable}>{wrapItems}</FormattingSubmenu>
 					<FormattingSubmenu label={t("Text rotation")} icon={<RotateCw className="size-4" />} disabled={!editable}><ToolbarOptionItems options={rotationOptions} />{rotationCustomItem}</FormattingSubmenu>
-					<FormattingSubmenu label={t("Borders")} icon={<Table className="size-4" />} disabled={!editable}>{borderItems}</FormattingSubmenu>
-					<FormattingSubmenu label={t("Merge cells")} icon={<Columns2 className="size-4" />} disabled={!editable}>{mergeItems}</FormattingSubmenu>
+					<FormattingSubmenu label={t("Borders")} icon={<GridFour className="size-4" />} disabled={!editable}>{borderItems}</FormattingSubmenu>
+					<FormattingSubmenu label={t("Merge cells")} icon={<CellMerge className="size-4" />} disabled={!editable}>{mergeItems}</FormattingSubmenu>
 					<DropdownMenuSeparator />
 					<DropdownMenuItem icon={<Palette className="size-4" />} disabled={!editable} onSelect={() => open("condition")}>{t("Conditional formatting…")}</DropdownMenuItem>
 					<FormattingSubmenu label={t("Font size")} icon={<FileType className="size-4" />} disabled={!editable}><ToolbarOptionItems options={sizeOptions} /></FormattingSubmenu>
@@ -669,7 +674,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 				</Menu>
 			</SheetMenus>}
 			<Toolbar aria-label={t("Formatting")} className="mx-2 rounded-lg bg-surface-muted px-1 py-0.5">
-				<ToolbarGroups moreLabel={t("More")} groups={[
+				<ToolbarGroups moreLabel={t("More")} moreButtonClassName={TOOLBAR_BUTTON} menuItemLayout="check" menuHighlight="neutral" groups={[
 					{
 						id: "commands",
 						controls: <ToolbarButton label={t("Search the menus")} icon={<Search className="size-4" />} className={TOOLBAR_BUTTON} onClick={() => setPicker("commands")} />,
@@ -678,7 +683,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 					{ id: "edit", controls: <ToolbarActionButtons actions={editActions} />, menuItems: <ToolbarActionItems actions={editActions} /> },
 					{
 						id: "zoom",
-						controls: <ToolbarPicker label={t("Zoom")} value={zoom + "%"} options={zoomOptions} className="w-18 tabular-nums">{zoomCustomItem}</ToolbarPicker>,
+						controls: <ToolbarPicker label={t("Zoom")} value={zoom + "%"} options={zoomOptions} showChevron className="w-18 tabular-nums">{zoomCustomItem}</ToolbarPicker>,
 						menuItems: <ToolbarPickerSubmenu label={t("Zoom")} icon={<ZoomIn className="size-4" />} value={zoom + "%"} options={zoomOptions}>{zoomCustomItem}</ToolbarPickerSubmenu>,
 					},
 					{
@@ -690,7 +695,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 						id: "font",
 						controls: (
 							<>
-								<ToolbarPicker label={t("Font")} value={<span className="truncate">{fontLabel}</span>} options={fontOptions} disabled={!editable} className="w-26" />
+								<ToolbarPicker label={t("Font")} value={<span className="truncate">{fontLabel}</span>} options={fontOptions} disabled={!editable} showChevron className="w-26" />
 								<ToolbarButton label={t("Smaller text")} icon={<Minus className="size-4" />} className={TOOLBAR_BUTTON} disabled={!editable} onClick={() => size(-1)} />
 								<Input
 									aria-label={t("Font size")}
@@ -726,7 +731,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 						controls: (
 							<>
 								<ColourMenu label={t("Text colour")} icon={<FileType className={cn("size-4", activeStyle?.c && CELL_INK[activeStyle.c])} />} disabled={!editable}>{textSwatches}</ColourMenu>
-								<ColourMenu label={t("Fill colour")} icon={<Palette className={cn("size-4", activeStyle?.bg && CELL_INK[activeStyle.bg])} />} disabled={!editable}>{fillSwatches}</ColourMenu>
+								<ColourMenu label={t("Fill colour")} icon={<PaintBucketIcon className={cn("size-4", activeStyle?.bg && CELL_INK[activeStyle.bg])} />} disabled={!editable}>{fillSwatches}</ColourMenu>
 							</>
 						),
 						menuItems: (
@@ -736,7 +741,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 									<DropdownMenuSubContent density="compact">{textSwatches}</DropdownMenuSubContent>
 								</DropdownMenuSub>
 								<DropdownMenuSub>
-									<DropdownMenuSubTrigger icon={<Palette className="size-4" />} disabled={!editable}>{t("Fill colour")}</DropdownMenuSubTrigger>
+									<DropdownMenuSubTrigger icon={<PaintBucketIcon className="size-4" />} disabled={!editable}>{t("Fill colour")}</DropdownMenuSubTrigger>
 									<DropdownMenuSubContent density="compact">{fillSwatches}</DropdownMenuSubContent>
 								</DropdownMenuSub>
 							</>
@@ -746,16 +751,15 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 						id: "borders",
 						controls: (
 							<>
-								<ToolbarActionButtons actions={borderActions.slice(0, 1)} />
-								<FormattingMenu label={t("Border options")} disabled={!editable}>{borderItems}</FormattingMenu>
+								<FormattingMenu label={t("Border options")} icon={borderActions[0].icon} disabled={!editable}>{borderItems}</FormattingMenu>
 								<ToolbarActionButtons actions={borderActions.slice(1)} />
-								<FormattingMenu label={t("Merge options")} disabled={!editable}>{mergeItems}</FormattingMenu>
+								<FormattingMenu label={t("Merge options")} icon={<ChevronDown size={10} weight="fill" />} disabled={!editable} className="w-5">{mergeItems}</FormattingMenu>
 							</>
 						),
 						menuItems: (
 							<>
-								<FormattingSubmenu label={t("Borders")} icon={<Table className="size-4" />} disabled={!editable}>{borderItems}</FormattingSubmenu>
-								<FormattingSubmenu label={t("Merge cells")} icon={<Columns2 className="size-4" />} disabled={!editable}>{mergeItems}</FormattingSubmenu>
+								<FormattingSubmenu label={t("Borders")} icon={<GridFour className="size-4" />} disabled={!editable}>{borderItems}</FormattingSubmenu>
+								<FormattingSubmenu label={t("Merge cells")} icon={<CellMerge className="size-4" />} disabled={!editable}>{mergeItems}</FormattingSubmenu>
 							</>
 						),
 					},
@@ -765,8 +769,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 							<>
 								<ToolbarPicker label={t("Horizontal align")} value={<AlignLeft className="size-4" />} options={alignOptions} disabled={!editable} />
 								<ToolbarPicker label={t("Vertical align")} value={<ArrowDownToLine className="size-4" />} options={valignOptions} disabled={!editable} />
-								<ToolbarActionButtons actions={wrapActions} />
-								<FormattingMenu label={t("Text wrapping")} disabled={!editable}>{wrapItems}</FormattingMenu>
+								<FormattingMenu label={t("Text wrapping")} icon={wrapActions[0].icon} disabled={!editable}>{wrapItems}</FormattingMenu>
 							</>
 						),
 						menuItems: (
@@ -791,7 +794,7 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 					<DropdownMenuItem icon={<ArrowDown className="size-4" />} disabled={!editable} onSelect={() => sort(false)}>{t("Sort A to Z by this column")}</DropdownMenuItem>
 					<DropdownMenuItem icon={<ArrowUp className="size-4" />} disabled={!editable} onSelect={() => sort(true)}>{t("Sort Z to A by this column")}</DropdownMenuItem>
 				</ToolbarGroups>
-				<ToolbarButton label={menusLabel} className={TOOLBAR_BUTTON} icon={menusHidden ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />} aria-expanded={!menusHidden} onClick={() => setMenusHidden(!menusHidden)} />
+				<ToolbarButton label={menusLabel} className={TOOLBAR_BUTTON} icon={menusHidden ? <Eye className="size-4" /> : <ChevronUp className="size-4" />} aria-expanded={!menusHidden} onClick={() => setMenusHidden(!menusHidden)} />
 				<Input ref={fileInput} type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" className="hidden" aria-label={t("Choose a file")} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importCsv(file); }} />
 			</Toolbar>
 			{picker === "commands" && <ToolbarSearchDialog title={t("Search the menus")} placeholder={t("Search menu commands")} commands={commands} onClose={() => setPicker(null)} />}
@@ -809,7 +812,7 @@ function Menu({ label, children, onCloseAutoFocus }: { label: string; children: 
 	return (
 		<DropdownMenu open={menu.open} onOpenChange={menu.onOpenChange} modal={false}>
 			<DropdownMenuTrigger asChild><Button variant="ghost" size="sm" className="h-auto shrink-0 rounded-md px-2 py-0.5 text-[13px] text-fg-body hover:bg-surface-muted data-[state=open]:bg-surface-muted" onPointerEnter={menu.onPointerEnter}>{label}</Button></DropdownMenuTrigger>
-			<DropdownMenuContent density="compact" align="start" className="min-w-52" onCloseAutoFocus={menu.onCloseAutoFocus}>{children}</DropdownMenuContent>
+			<DropdownMenuContent density="compact" align="start" highlight="neutral" className="min-w-52" onCloseAutoFocus={menu.onCloseAutoFocus}>{children}</DropdownMenuContent>
 		</DropdownMenu>
 	);
 }
@@ -818,7 +821,7 @@ function ColourMenu({ label, icon, disabled, children }: { label: string; icon: 
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild><ToolbarButton label={label} icon={icon} disabled={disabled} className={TOOLBAR_BUTTON} /></DropdownMenuTrigger>
-			<DropdownMenuContent density="compact" align="start">{children}</DropdownMenuContent>
+			<DropdownMenuContent density="compact" align="start" itemLayout="check" highlight="neutral">{children}</DropdownMenuContent>
 		</DropdownMenu>
 	);
 }

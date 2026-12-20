@@ -6,7 +6,7 @@ import type { SheetViewOptions } from "./menu-command-types";
 import type { WorkbookApi } from "./use-workbook";
 import type { ImageDialogRequest } from "./workbook-feature-dialog-types";
 
-export type SheetDialog = "find" | "validation" | "condition" | "names" | "namedFunctions" | "filter" | "editFilter" | "filterViews" | "chart" | "pivot" | "protect" | "refresh" | "merge" | "link";
+export type SheetDialog = "find" | "findInSheet" | "validation" | "condition" | "names" | "namedFunctions" | "filter" | "editFilter" | "filterViews" | "chart" | "pivot" | "protect" | "refresh" | "merge" | "link";
 
 export type SheetsToolbarProps = {
 	wb: WorkbookApi;
@@ -76,11 +76,12 @@ export type ToolbarPickerProps = {
 	value: ReactNode;
 	options: ToolbarOption[];
 	disabled?: boolean;
+	showChevron?: boolean;
 	className?: string;
 	children?: ReactNode;
 };
 
-export type ToolbarPickerSubmenuProps = Omit<ToolbarPickerProps, "className"> & { icon: ReactNode };
+export type ToolbarPickerSubmenuProps = Omit<ToolbarPickerProps, "className" | "showChevron"> & { icon: ReactNode };
 
 export type ToolbarCommand = Pick<SheetToolbarAction, "id" | "label" | "disabled" | "onSelect" | "icon"> & { requiresGesture?: boolean };
 export type SavedFilterView = { name: string; spec: FilterSpec };

@@ -34,15 +34,15 @@ export function ToolbarOptionItems({ options }: { options: ToolbarOption[] }) {
 	));
 }
 
-export function ToolbarPicker({ label, value, options, disabled, className, children }: ToolbarPickerProps) {
+export function ToolbarPicker({ label, value, options, disabled, showChevron, className, children }: ToolbarPickerProps) {
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button aria-label={label} type="button" variant="ghost" size="sm" disabled={disabled} className={cn("h-7 justify-between gap-1 rounded-md px-2 text-xs text-fg-body hover:bg-surface-strong data-[state=open]:bg-accent-tint", className)}>
-					{value}<ChevronDown aria-hidden className="size-3 shrink-0 text-fg-muted" />
+					{value}{showChevron && <ChevronDown aria-hidden size={10} weight="fill" className="shrink-0 text-fg-muted" />}
 				</Button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent density="compact" align="start"><ToolbarOptionItems options={options} />{children}</DropdownMenuContent>
+			<DropdownMenuContent density="compact" align="start" itemLayout="check" highlight="neutral"><ToolbarOptionItems options={options} />{children}</DropdownMenuContent>
 		</DropdownMenu>
 	);
 }

@@ -1,4 +1,3 @@
-import type { ComponentPropsWithoutRef } from "react";
 import type { Rect } from "../engine/address";
 import type { Pos, Sel } from "./grid-utils";
 
@@ -37,10 +36,3 @@ export type GridSelectionPreview = {
 	show: (area: Rect | null) => void;
 };
 
-export type GridSelectionCellProps = ComponentPropsWithoutRef<"div"> & {
-	className: string;
-	bounds: Rect;
-	active: boolean;
-	selected: boolean;
-	preview: GridSelectionPreview;
-};

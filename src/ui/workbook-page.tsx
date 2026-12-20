@@ -21,6 +21,7 @@ import type { Chart } from "../model/types";
 import { issueText, sheetsApi, useT } from "./api";
 import { ConditionDialog, FilterDialog, FindDialog, NamesDialog, ValidationDialog, type FilterSpec } from "./dialogs";
 import { ChartDialog, MailMergeDialog, PivotDialog, ProtectDialog, RefreshDialog } from "./feature-dialogs";
+import { FindInSheet } from "./find-in-sheet";
 import { FormulaBar } from "./formula-bar";
 import { namedRangeDestinations } from "./formula-bar-utils";
 import { Grid } from "./grid";
@@ -78,6 +79,8 @@ function WorkbookScreen({ params: { id } }: WorkbookPageProps) {
 	const [drawerPanel, setDrawerPanel] = useState<Panel>(null);
 	const [drawerOpen, setDrawerOpen] = useState(false);
 	const [dialog, setDialog] = useState<SheetDialog | null>(null);
+	const [findQuery, setFindQuery] = useState("");
+	const findInput = useRef<HTMLInputElement>(null);
 	const [imageDialog, setImageDialog] = useState<ImageDialogRequest | null>(null);
 	const filterFromViews = useRef(false);
 	const [editChart, setEditChart] = useState<Chart | null>(null);
@@ -177,6 +180,15 @@ function WorkbookScreen({ params: { id } }: WorkbookPageProps) {
 	const commented = useMemo(() => new Set(comments.filter((item) => item.tab === tab?.id && !item.parent && !item.resolved).map((item) => cellId(item.r, item.c))), [comments, tab?.id]);
 	const people = useMemo(() => wb.people.filter((person) => person.tab === tab?.id), [wb.people, tab?.id]);
 	const focusGrid = useCallback(() => requestAnimationFrame(() => grid.current?.querySelector<HTMLElement>("[role=grid]")?.focus({ preventScroll: true })), []);
+	const { setCursor } = wb;
+	const findTabId = tab?.id;
+	const revealFindMatch = useCallback((r: number, c: number) => {
+		if (!findTabId) return;
+		const next = single(r, c);
+		setSel(next);
+		setJumpSelection(next);
+		setCursor(findTabId, r, c);
+	}, [findTabId, setCursor]);
 
 	const startEdit = useCallback((initial?: string, bar = false, at = sel.a, incomplete?: string) => {
 		if (!tabReady || !wb.editable || !tab) return;
@@ -281,6 +293,17 @@ function WorkbookScreen({ params: { id } }: WorkbookPageProps) {
 		finishEdit(true);
 		if (next === "chart") setEditChart(null);
 		setDialog(next);
+		if (next === "findInSheet") {
+			setGridMenu(null);
+			requestAnimationFrame(() => {
+				findInput.current?.focus({ preventScroll: true });
+				findInput.current?.select();
+			});
+		}
+	};
+	const closeFind = () => {
+		setDialog(null);
+		focusGrid();
 	};
 	const emailLink = selectedMailbox && selectedMailbox.permission !== "read_only" && !composerOpen ? async () => {
 		if (creatingLinkDraft.current) return;
@@ -394,9 +417,10 @@ function WorkbookScreen({ params: { id } }: WorkbookPageProps) {
 				summarize={assistant.enabled ? () => assistant.openWithPrompt(t("Summarize the selected cells.")) : undefined}
 			/>}
 			<div ref={grid} className="flex min-h-0 min-w-0 flex-1">
-				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+				<div className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col">
+					{dialog === "findInSheet" && <FindInSheet wb={wb} tabId={tab.id} rows={rows} ready={tabReady} inputRef={findInput} query={findQuery} setQuery={setFindQuery} goTo={revealFindMatch} onClose={closeFind} onReplace={() => setDialog("find")} />}
 					<div className="flex min-h-0 flex-1 flex-col" style={zoom === 100 ? undefined : { zoom: zoom / 100 }}>
-					<Grid wb={wb} tab={tab} sel={sel} setSel={setSel} editing={editing} draft={draft} setDraft={changeDraft} startEdit={(initial) => startEdit(initial)} finishEdit={finishEdit} rows={rows} pending={!tabReady} revealSelection={sel === jumpSelection} showGridlines={showGridlines} showFormulas={viewOptions.formulas} showProtectedRanges={viewOptions.protectedRanges} zoom={zoom} commented={commented} people={people} onGridMenu={setGridMenu} onFind={() => setDialog("find")} onEditChart={(chart) => { setEditChart(chart); setDialog("chart"); }} onEditImage={(image) => setImageDialog({ placement: "floating", at: image.at, existing: image })} />
+					<Grid wb={wb} tab={tab} sel={sel} setSel={setSel} editing={editing} draft={draft} setDraft={changeDraft} startEdit={(initial) => startEdit(initial)} finishEdit={finishEdit} rows={rows} pending={!tabReady} revealSelection={sel === jumpSelection} showGridlines={showGridlines} showFormulas={viewOptions.formulas} showProtectedRanges={viewOptions.protectedRanges} zoom={zoom} commented={commented} people={people} onGridMenu={setGridMenu} onFind={() => openToolbarDialog("findInSheet")} onEditChart={(chart) => { setEditChart(chart); setDialog("chart"); }} onEditImage={(image) => setImageDialog({ placement: "floating", at: image.at, existing: image })} />
 					</div>
 					<TabBar
 						wb={wb} active={tab.id} select={selectTab} addTab={addTab}
@@ -431,7 +455,7 @@ function WorkbookScreen({ params: { id } }: WorkbookPageProps) {
 			<ProtectDialog open={dialog === "protect"} onClose={() => setDialog(null)} wb={wb} tab={tab} rect={rectOfSel(sel)} />
 			<RefreshDialog open={dialog === "refresh"} onClose={() => setDialog(null)} wb={wb} tab={tab} />
 			<MailMergeDialog open={dialog === "merge"} onClose={() => setDialog(null)} wb={wb} tab={tab} />
-			<FindDialog open={dialog === "find"} onClose={() => setDialog(null)} wb={wb} tab={tab} goTo={(r, c) => { setSel(single(r, c)); wb.setCursor(tab.id, r, c); }} />
+			<FindDialog open={dialog === "find"} onClose={closeFind} wb={wb} tab={tab} query={findQuery} setQuery={setFindQuery} goTo={revealFindMatch} />
 			<ValidationDialog open={dialog === "validation"} onClose={() => setDialog(null)} wb={wb} tab={tab} rect={rectOfSel(sel)} />
 			<ConditionDialog open={dialog === "condition"} onClose={() => setDialog(null)} wb={wb} tab={tab} rect={rectOfSel(sel)} />
 			<NamesDialog open={dialog === "names"} onClose={() => setDialog(null)} wb={wb} tab={tab} rect={rectOfSel(sel)} />

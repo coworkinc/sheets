@@ -1,17 +1,7 @@
 import { cn } from "@mailflare/plugin-sdk/ui";
-import { useSyncExternalStore } from "react";
 import { pinOffset } from "./grid-rows-utils";
-import type { GridSelectionCellProps, GridSelectionProps } from "./grid-selection-types";
-import { selectionAxes, selectionIntersects } from "./grid-selection-utils";
-
-export function GridSelectionCell({ className, bounds, active, selected, preview, ...props }: GridSelectionCellProps) {
-	const highlighted = useSyncExternalStore(preview.subscribe, () => {
-		const area = preview.getSnapshot();
-		return !active && (area ? selectionIntersects(area, bounds) : selected);
-	}, () => !active && selected);
-
-	return <div {...props} className={highlighted ? `${className} sheet-selected` : className} />;
-}
+import type { GridSelectionProps } from "./grid-selection-types";
+import { selectionAxes } from "./grid-selection-utils";
 
 export function GridSelection({ layout, active, area, showFillHandle }: GridSelectionProps) {
 	const outlines = area ? [{ rect: area, focused: false }, { rect: active, focused: true }] : [{ rect: active, focused: true }];

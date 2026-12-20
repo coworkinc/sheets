@@ -20,7 +20,7 @@ export function moveSelectionDrag(drag: GridSelectionDrag, point: GridPointer, l
 	const to = locate(point);
 	if (drag.to.r === to.r && drag.to.c === to.c) return;
 	drag.to = to;
-	drag.selection = selectionBetween(drag.kind, drag.from, to);
+	drag.selection = { a: drag.selection.a, f: selectionBetween(drag.kind, drag.from, to).f };
 	return drag.selection;
 }
 

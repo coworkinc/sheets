@@ -1,4 +1,4 @@
-/* Shared by every grid cell. Colour and type stay utilities so they can still override this. */
+/* Shared by the canvas metrics, wrapped-row measurement and native cell controls. */
 .sheet-cell,
 .sheet-measure {
 	box-sizing: border-box;
@@ -14,26 +14,8 @@
 	overflow: hidden;
 }
 
-.sheet-cell.sheet-selected {
-	--sheet-selection-tint: color-mix(in srgb, var(--color-accent) 12%, transparent);
-	background-image: linear-gradient(var(--sheet-selection-tint), var(--sheet-selection-tint));
-}
-
-.sheet-cell.sheet-grid {
-	border-color: var(--color-line-strong);
-}
-
-.sheet-cell.sheet-front {
-	z-index: 10;
-}
-
-.sheet-cell.sheet-strong {
-	border-color: var(--color-fg-muted);
-}
-
 .sheet-cell.sheet-clip {
 	white-space: nowrap;
-	text-overflow: ellipsis;
 }
 
 .sheet-cell.sheet-right {
@@ -70,10 +52,6 @@
 
 .sheet-cell.sheet-merge.sheet-center {
 	justify-content: center;
-}
-
-.sheet-cell.sheet-editing {
-	opacity: 0;
 }
 
 .sheet-pad {

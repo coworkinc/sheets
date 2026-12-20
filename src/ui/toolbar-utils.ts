@@ -7,7 +7,7 @@ export const SHEET_ZOOM_LEVELS = [50, 75, 90, 100, 125, 150, 200] as const;
 export const SHEET_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "VND"] as const;
 export const SHEET_FONT_SIZES = Array.from({ length: 67 }, (_, index) => index + 6);
 
-export const TOOLBAR_BUTTON = "size-7 rounded-md text-fg-body aria-pressed:bg-accent-selected aria-pressed:text-accent-strong data-[state=open]:bg-accent-tint";
+export const TOOLBAR_BUTTON = "size-7 rounded-md text-fg-body before:content-none hover:bg-surface-strong aria-pressed:bg-accent-selected aria-pressed:text-accent-strong data-[state=open]:bg-accent-tint";
 
 export const NUMBER_FORMAT_LABELS = {
 	general: "Automatic",

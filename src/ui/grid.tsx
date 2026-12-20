@@ -2,7 +2,7 @@
 
 import "./styles.css";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@mailflare/plugin-sdk/ui";
 import { ChevronDown, Tag } from "@mailflare/plugin-sdk/host/components/icons";
 import { a1, cellId, colName, MAX_COLS, MAX_ROWS, type Rect } from "../engine/address";
@@ -13,17 +13,17 @@ import type { Chart, Merge, TabMeta } from "../model/types";
 import type { AxisGroup, FloatingImage, SheetAxis } from "../model/workbook-features-types";
 import { axisGroups } from "../model/workbook-features";
 import { ChartView } from "./chart-view";
-import { GridCell } from "./grid-cell";
+import { GridCanvas } from "./grid-canvas";
 import { GridCellEditor } from "./grid-cell-editor";
 import type { GridMenuTarget } from "./grid-context-menu-types";
 import { gridMenuKind, gridMenuSelection } from "./grid-context-menu-utils";
-import { GridOverflow } from "./grid-overflow";
 import { collapsedAxis, nearestUngrouped } from "./grid-group-utils";
+import { GridRowNumbers } from "./grid-row-numbers";
 import { GridFloatingImage, GridGroupButton } from "./grid-workbook-features";
-import { closestRowStart, pinOffset, rowAtOffset, rowIndexAtOrAfter, rowOffsets } from "./grid-rows-utils";
+import { closestRowStart, pinOffset, rowAtOffset, rowIndexAtOrAfter, rowNumberWindow, rowOffsets } from "./grid-rows-utils";
 import { GridSelection } from "./grid-selection";
 import type { GridDrag, GridPointer } from "./grid-selection-types";
-import { activeArrowOrigin, createSelectionPreview, moveSelectionDrag, sameSelection, selectionBetween, selectionBounds, selectionIntersects } from "./grid-selection-utils";
+import { activeArrowOrigin, createSelectionPreview, moveSelectionDrag, sameSelection, selectionBetween, selectionBounds } from "./grid-selection-utils";
 import { useRowScrollAnchor } from "./use-row-scroll-anchor";
 import { useWrappedRowHeights } from "./use-wrapped-row-heights";
 import { Pencil, Trash2 } from "@mailflare/plugin-sdk/host/components/icons";
@@ -65,6 +65,7 @@ export function Grid(props: GridProps) {
 	const locale = useLocale();
 	const t = useT();
 	const box = useRef<HTMLDivElement>(null);
+	const activeId = useId();
 	const measurementHost = useRef<HTMLDivElement>(null);
 	const drag = useRef<GridDrag | null>(null);
 	const dragFrame = useRef<number | null>(null);
@@ -311,15 +312,14 @@ export function Grid(props: GridProps) {
 			return;
 		}
 		const point = { clientX: event.clientX, clientY: event.clientY };
-		if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
+		// Track the endpoint immediately. A quick drag can end before the next paint.
+		if (!moveSelectionDrag(current, point, hit) || dragFrame.current !== null) return;
 		dragFrame.current = requestAnimationFrame(() => {
 			dragFrame.current = null;
 			if (drag.current !== current) return;
-			const next = moveSelectionDrag(current, point, hit);
-			if (next) {
-				selectionPreview.show(selectionBounds(rectOfSel(next), mergeAt));
-				select(next, { revealOnly: true });
-			}
+			const next = current.selection;
+			selectionPreview.show(selectionBounds(rectOfSel(next), mergeAt));
+			select(next, { revealOnly: true });
 		});
 	};
 
@@ -335,7 +335,7 @@ export function Grid(props: GridProps) {
 			if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current);
 			dragFrame.current = null;
 			moveSelectionDrag(current, { clientX: event.clientX, clientY: event.clientY }, hit);
-			select(current.selection, { revealOnly: sameSelection(sel, current.selection) });
+			select(current.selection);
 			selectionPreview.show(null);
 			return;
 		}
@@ -481,72 +481,24 @@ export function Grid(props: GridProps) {
 	const firstVisibleIndex = rowAtOffset(rowY, scroll.top + rowY[frozenR]);
 	const firstIndex = Math.max(frozenR, firstVisibleIndex - 1);
 	const lastIndex = Math.min(count - 1, rowAtOffset(rowY, scroll.top + size.h - HEADER_H) + 1);
+	const rowNumberRange = rowNumberWindow(rowY, frozenR, scroll.top, size.h);
 	const firstCol = Math.max(frozenC, findColumn(offsets, scroll.left) - 1);
 	const lastCol = Math.min(MAX_COLS - 1, findColumn(offsets, scroll.left + size.w));
-	const rowIndexes = [...Array.from({ length: Math.min(frozenR, count) }, (_, i) => i), ...Array.from({ length: Math.max(0, lastIndex - firstIndex + 1) }, (_, i) => firstIndex + i)].filter((index) => !collapsedRows.has(physical(index)));
-	const colIndexes = [...Array.from({ length: frozenC }, (_, i) => i), ...Array.from({ length: Math.max(0, lastCol - firstCol + 1) }, (_, i) => Math.max(0, firstCol) + i)].filter((index) => !collapsedCols.has(index));
+	const rowIndexes = useMemo(() => [...Array.from({ length: Math.min(frozenR, count) }, (_, i) => i), ...Array.from({ length: Math.max(0, lastIndex - firstIndex + 1) }, (_, i) => firstIndex + i)].filter((index) => !collapsedRows.has(physical(index))), [collapsedRows, count, firstIndex, frozenR, lastIndex, physical]);
+	const colIndexes = useMemo(() => [...Array.from({ length: frozenC }, (_, i) => i), ...Array.from({ length: Math.max(0, lastCol - firstCol + 1) }, (_, i) => Math.max(0, firstCol) + i)].filter((index) => !collapsedCols.has(index)), [collapsedCols, firstCol, frozenC, lastCol]);
 
 	const yOf = (index: number) => topOf(index);
 	const xOf = leftOf;
 	const selection = rectOfSel(sel);
 	const active = sel.a;
 	const activeBounds = selectionBounds(rectOfSel(single(active.r, active.c)), mergeAt);
-	const selectedArea = selection.r1 !== selection.r2 || selection.c1 !== selection.c2 ? selection : null;
-	const shownArea = fillTo ?? selectedArea;
+	const shownArea = fillTo ?? (selection.r1 !== selection.r2 || selection.c1 !== selection.c2 ? selection : null);
 	const activeCell = cells.get(cellId(active.r, active.c));
 	const validation = tab.valid?.find((item) => active.r >= item.rect.r1 && active.r <= item.rect.r2 && active.c >= item.rect.c1 && active.c <= item.rect.c2 && item.kind === "list");
 	const editedMerge = editing ? mergeAt.get(cellId(editing.r, editing.c))?.rect : undefined;
 	const currency = state.doc.currency;
 	const cellData = useMemo(() => ({ tab, cells, calc, locale, currency, editable, commit: wb.commit, version: wb.version }), [tab, cells, calc, locale, currency, editable, wb.commit, wb.version]);
-	const cellLayout = useMemo(() => ({ rowY, offsets, frozenR, frozenC, showGridlines, showFormulas }), [rowY, offsets, frozenR, frozenC, showGridlines, showFormulas]);
-
-	const renderCell = (index: number, r: number, c: number) => {
-		if (pending) {
-			const frozenRow = index < frozenR;
-			const frozenColumn = c < frozenC;
-			return (
-				<div
-					key={r + ":" + c}
-					aria-hidden
-					className={cn("sheet-cell", showGridlines && "sheet-grid", (frozenRow || frozenColumn) && "sheet-front bg-surface")}
-					style={{ top: pinOffset(yOf(index), frozenRow, "y"), left: pinOffset(xOf(c), frozenColumn, "x"), width: offsets[c + 1] - offsets[c], height: heightOf(index) }}
-				/>
-			);
-		}
-		const id = cellId(r, c);
-		const merge = mergeAt.get(id);
-		if (merge && (merge.rect.r1 !== r || merge.rect.c1 !== c)) return null;
-		const bounds = merge?.rect ?? { r1: r, r2: r, c1: c, c2: c };
-		return (
-			<GridCell
-				key={r + ":" + c}
-				data={cellData}
-				layout={cellLayout}
-				index={index}
-				r={r}
-				c={c}
-				merge={merge}
-				active={r === activeBounds.r1 && c === activeBounds.c1}
-				linkActive={r === active.r && c === active.c}
-				editing={editing?.r === r && editing.c === c}
-				commented={commented.has(id)}
-				selected={selectionIntersects(selectedArea, bounds)}
-				tinted={selectionIntersects(shownArea, bounds)}
-				preview={selectionPreview}
-			/>
-		);
-	};
-	const cellNodes = rowIndexes.flatMap((index) => {
-		const r = physical(index);
-		return colIndexes.map((c) => renderCell(index, r, c));
-	});
-	// A merged block whose top-left cell has scrolled out of view still shows.
-	const drawn = new Set(merges.length ? rowIndexes.flatMap((index) => colIndexes.map((c) => cellId(physical(index), c))) : []);
-	const mergeNodes = merges.flatMap((merge) => {
-		const { r1, c1, r2, c2 } = merge.rect;
-		if (drawn.has(cellId(r1, c1)) || r2 < physical(firstIndex) || r1 > physical(lastIndex) || c2 < firstCol || c1 > lastCol) return [];
-		return [renderCell(r1, r1, c1)];
-	});
+	const canvasView = useMemo(() => ({ rowY, offsets, frozenR, frozenC, showGridlines, showFormulas, rows, rowIndexes, colIndexes, scroll, width: size.w, height: size.h, zoom }), [rowY, offsets, frozenR, frozenC, showGridlines, showFormulas, rows, rowIndexes, colIndexes, scroll, size, zoom]);
 	const locks = showProtectedRanges ? tab.locks ?? [] : [];
 	const charts = tab.charts ?? [];
 	const chartViews = useMemo(() => (pending ? [] : tab.charts ?? []).map((chart) => {
@@ -564,7 +516,7 @@ export function Grid(props: GridProps) {
 			aria-busy={pending}
 			aria-rowcount={MAX_ROWS}
 			aria-colcount={MAX_COLS}
-			aria-activedescendant={undefined}
+			aria-activedescendant={pending ? undefined : activeId}
 			data-first-visible-row={physical(firstVisibleIndex)}
 			className="relative min-h-0 flex-1 touch-manipulation overflow-auto overscroll-none bg-surface outline-none select-none [overflow-anchor:none] font-medium"
 			style={{ "--sheet-x": scroll.left + "px", "--sheet-y": scroll.top + "px" } as CSSProperties}
@@ -580,7 +532,12 @@ export function Grid(props: GridProps) {
 			onPointerMove={pending ? undefined : onPointerMove}
 			onPointerUp={pending ? undefined : onPointerUp}
 			onPointerCancel={pending ? undefined : onPointerCancel}
-			onLostPointerCapture={pending ? undefined : onPointerCancel}
+			onDragStart={(event) => {
+				if (drag.current) event.preventDefault();
+			}}
+			onLostPointerCapture={pending ? undefined : (event) => {
+				if (event.target === event.currentTarget) onPointerCancel(event);
+			}}
 			onContextMenu={pending ? undefined : (event) => {
 				if (!(event.target instanceof Element) || event.target.closest("[data-nopick]")) return;
 				event.preventDefault();
@@ -604,13 +561,8 @@ export function Grid(props: GridProps) {
 		>
 			<div ref={measurementHost} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 size-0 overflow-hidden" />
 			<div className="relative" style={{ width: ROW_HEAD_W + offsets[MAX_COLS], height: HEADER_H + rowY[count] }}>
-				{cellNodes}
+				<GridCanvas data={cellData} view={canvasView} merges={merges} mergeAt={mergeAt} active={active} activeId={activeId} area={shownArea} preview={selectionPreview} editing={editing} commented={commented} pending={pending} />
 				{!pending && <>
-				{mergeNodes}
-				{!showFormulas && rowIndexes.map((index) => (
-					<GridOverflow key={index} tab={tab} cells={cells} calc={calc} version={wb.version} mergeAt={mergeAt} editing={editing}
-						row={physical(index)} top={yOf(index)} height={heightOf(index)} firstCol={firstCol} lastCol={lastCol} offsets={offsets} xOf={xOf} frozenRow={index < frozenR} />
-				))}
 				{locks.map((lock) => {
 					const start = rowIndexAtOrAfter(rows, lock.rect.r1);
 					const end = rowIndexAtOrAfter(rows, lock.rect.r2 + 1);
@@ -748,14 +700,7 @@ export function Grid(props: GridProps) {
 						);
 					})}
 				</div>
-				<div className="sticky left-0 z-30" style={{ width: ROW_HEAD_W, height: HEADER_H + rowY[count] }}>
-					{Array.from({ length: Math.max(0, lastIndex - firstIndex + 1) }, (_, i) => firstIndex + i).filter((index) => index >= frozenR).map((index) => {
-						const r = physical(index);
-						if (collapsedRows.has(r)) return null;
-						const inSel = r >= selection.r1 && r <= selection.r2;
-						return <div key={"h" + index} aria-hidden className={cn("absolute flex items-center justify-center border-b border-r border-line-strong bg-surface-subtle text-2xs tabular-nums text-fg-muted", inSel && "bg-accent-selected font-semibold text-accent-selected-fg")} style={{ top: yOf(index), left: 0, width: ROW_HEAD_W, height: heightOf(index) }}>{r + 1}</div>;
-					})}
-				</div>
+				<GridRowNumbers rows={rows} offsets={rowY} first={rowNumberRange.first} last={rowNumberRange.last} selectedFirst={selection.r1} selectedLast={selection.r2} />
 				{!pending && <>
 				{people.map((person) => {
 					const index = display(person.r);

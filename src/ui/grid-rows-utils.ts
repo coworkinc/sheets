@@ -131,6 +131,15 @@ export function rowAtOffset(offsets: number[], y: number): number {
 	return first;
 }
 
+/** Keep two viewports of row numbers ready in either direction during native scrolling. */
+export function rowNumberWindow(offsets: number[], frozenCount: number, scrollTop: number, viewportHeight: number) {
+	const pageHeight = Math.max(ROW_H, viewportHeight);
+	const pageTop = Math.floor(Math.max(0, scrollTop) / pageHeight) * pageHeight;
+	const first = Math.max(frozenCount, rowAtOffset(offsets, pageTop + offsets[frozenCount] - 2 * pageHeight));
+	const last = Math.min(offsets.length - 2, rowAtOffset(offsets, pageTop + 4 * pageHeight));
+	return { first, last };
+}
+
 export function closestRowStart(offsets: number[], y: number): number {
 	const index = rowAtOffset(offsets, y);
 	return index < offsets.length - 2 && y - offsets[index] >= (offsets[index + 1] - offsets[index]) / 2 ? index + 1 : index;

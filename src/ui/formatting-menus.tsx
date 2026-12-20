@@ -1,21 +1,21 @@
 "use client";
 
 import { cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, ToolbarButton } from "@mailflare/plugin-sdk/ui";
-import { ArrowRight, ArrowsDownUp, ArrowsLeftRight, ChevronDown, CircleX, Columns2, CornerDownRight, Palette, Square, Table } from "@mailflare/plugin-sdk/host/components/icons";
+import { ArrowRight, ArrowsDownUp, ArrowsLeftRight, CellMerge, CircleX, Columns2, CornerDownRight, Palette, Square, Table } from "@mailflare/plugin-sdk/host/components/icons";
 import { BORDER_STROKES, borderEdgesAt } from "../model/formatting";
 import { useT } from "./api";
 import { ColourSwatches } from "./colour-swatches";
 import { CELL_COLOURS, COLOUR_LABEL } from "./colour-swatches-utils";
-import type { BorderItemsProps, FormattingMenuProps, MergeItemsProps, WrapItemsProps } from "./formatting-menus-types";
+import type { BorderItemsProps, FormattingMenuProps, FormattingMenuTriggerProps, MergeItemsProps, WrapItemsProps } from "./formatting-menus-types";
 import { BORDER_LABEL, BORDER_PLACEMENTS, WRAP_OPTIONS } from "./formatting-menus-utils";
 import { EDGE_WIDTH, LINE_STYLE } from "./grid-borders-utils";
 import { TOOLBAR_BUTTON } from "./toolbar-utils";
 
-export function FormattingMenu({ label, disabled, children }: FormattingMenuProps) {
+export function FormattingMenu({ label, icon, disabled, className, children }: FormattingMenuTriggerProps) {
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger asChild><ToolbarButton label={label} disabled={disabled} icon={<ChevronDown className="size-3" />} className={cn(TOOLBAR_BUTTON, "w-5")} /></DropdownMenuTrigger>
-			<DropdownMenuContent density="compact" align="start">{children}</DropdownMenuContent>
+			<DropdownMenuTrigger asChild><ToolbarButton label={label} disabled={disabled} icon={icon} className={cn(TOOLBAR_BUTTON, className)} /></DropdownMenuTrigger>
+			<DropdownMenuContent density="compact" align="start" itemLayout="check" highlight="neutral">{children}</DropdownMenuContent>
 		</DropdownMenu>
 	);
 }
@@ -36,7 +36,7 @@ export function BorderItems({ line, onPreset, onStroke, onColour, wide, tall }: 
 		<>
 			<div className="grid grid-cols-3 gap-0.5 px-1 py-1">
 				{BORDER_PLACEMENTS.map(({ value, label, needs }) => (
-					<DropdownMenuItem key={value} aria-label={t(label)} title={t(label)} textValue={t(label)} className="aspect-square justify-center !p-0" disabled={needs === "wide" ? !wide : needs === "tall" ? !tall : needs === "area" ? !wide && !tall : false} onSelect={() => onPreset(value)}>
+					<DropdownMenuItem key={value} inset={false} aria-label={t(label)} title={t(label)} textValue={t(label)} className="aspect-square justify-center !p-0" disabled={needs === "wide" ? !wide : needs === "tall" ? !tall : needs === "area" ? !wide && !tall : false} onSelect={() => onPreset(value)}>
 						<span aria-hidden className="grid size-5 grid-cols-2 grid-rows-2 rounded-sm border border-dashed border-line-strong text-fg-body">
 							{[0, 1, 2, 3].map((index) => <span key={index} className={cn("border-solid border-current", borderEdgesAt(value, preview, index >> 1, index % 2).map((edge) => EDGE_WIDTH[edge].thin))} />)}
 						</span>
@@ -63,7 +63,7 @@ export function MergeItems({ onMerge, onUnmerge, tall, wide, hasMerge }: MergeIt
 	const t = useT();
 	return (
 		<>
-			<DropdownMenuItem icon={<Columns2 className="size-4" />} disabled={!tall && !wide} onSelect={() => onMerge("all")}>{t("Merge all")}</DropdownMenuItem>
+			<DropdownMenuItem icon={<CellMerge className="size-4" />} disabled={!tall && !wide} onSelect={() => onMerge("all")}>{t("Merge all")}</DropdownMenuItem>
 			<DropdownMenuItem icon={<ArrowsLeftRight className="size-4" />} disabled={!wide} onSelect={() => onMerge("horizontal")}>{t("Merge horizontally")}</DropdownMenuItem>
 			<DropdownMenuItem icon={<ArrowsDownUp className="size-4" />} disabled={!tall} onSelect={() => onMerge("vertical")}>{t("Merge vertically")}</DropdownMenuItem>
 			<DropdownMenuSeparator />

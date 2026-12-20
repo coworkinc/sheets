@@ -78,7 +78,7 @@ export function TabBar({ wb, active, select, addTab, selection, selectionStatus 
 						)}
 						{wb.editable && renaming !== tab.id && (
 							<DropdownMenu>
-								<DropdownMenuTrigger asChild><ToolbarButton label={t("Tab options")} icon={<ChevronDown className="size-2.5" strokeWidth={2.5} />} className="size-6 rounded-md p-0 hover:before:bg-transparent data-[state=open]:bg-accent-selected" /></DropdownMenuTrigger>
+								<DropdownMenuTrigger asChild><ToolbarButton label={t("Tab options")} icon={<ChevronDown size={10} weight="fill" />} className="size-6 rounded-md p-0 hover:before:bg-transparent data-[state=open]:bg-accent-selected" /></DropdownMenuTrigger>
 								<DropdownMenuContent density="compact" align="start" side="top">
 									<DropdownMenuItem icon={<Pencil className="size-4" />} onSelect={() => { setName(tab.name); setRenaming(tab.id); }}>{t("Rename")}</DropdownMenuItem>
 									<DropdownMenuItem icon={<Copy className="size-4" />} onSelect={() => duplicate(tab)}>{t("Duplicate")}</DropdownMenuItem>

@@ -29,4 +29,13 @@ export type WrappedRowsOptions = WrappedRowsInput & { host: RefObject<HTMLDivEle
 
 export type RowScrollLayout = { tabId: string; rows: number[] | null; offsets: number[]; frozenCount: number };
 
+export type GridRowNumbersProps = {
+	rows: number[] | null;
+	offsets: number[];
+	first: number;
+	last: number;
+	selectedFirst: number;
+	selectedLast: number;
+};
+
 export type SelectionAxisSegment = { start: number; size: number; startEdge: boolean; endEdge: boolean; pinned?: boolean };

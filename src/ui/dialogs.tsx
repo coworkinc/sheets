@@ -1,36 +1,33 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Alert, Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Field, Input, Select } from "@mailflare/plugin-sdk/ui";
 import { colName, parseRect, rectName, type Rect } from "../engine/address";
 import { newId } from "../model/state";
 import type { Op, TabMeta, Tone } from "../model/types";
 import { useT } from "./api";
 import { TONES } from "./grid-utils";
+import type { FindDialogProps } from "./sheet-find-types";
+import { useSheetFindMatches } from "./use-sheet-find-matches";
 import type { WorkbookApi } from "./use-workbook";
 
 type Common = { open: boolean; onClose: () => void };
 
-export function FindDialog({ open, onClose, wb, tab, goTo }: Common & { wb: WorkbookApi; tab: TabMeta; goTo: (r: number, c: number) => void }) {
+export function FindDialog({ open, onClose, wb, tab, query: find, setQuery: setFind, goTo }: FindDialogProps) {
 	const t = useT();
-	const [find, setFind] = useState("");
+	const findId = useId();
+	const replaceId = useId();
 	const [replace, setReplace] = useState("");
 	const [matchCase, setMatchCase] = useState(false);
 	const [formulas, setFormulas] = useState(false);
 	const [message, setMessage] = useState("");
 
-	const matches = useMemo(() => {
-		if (!open || !find || !wb.state) return [] as { r: number; c: number }[];
-		const needle = matchCase ? find : find.toLowerCase();
-		const out: { r: number; c: number }[] = [];
-		for (const [id, cell] of wb.state.data.get(tab.id) ?? []) {
-			const text = formulas || !cell.i?.startsWith("=") ? cell.i ?? "" : String(wb.engine!.calc.get(tab.id, Math.floor(id / 200), id % 200) ?? "");
-			if ((matchCase ? text : text.toLowerCase()).includes(needle)) out.push({ r: Math.floor(id / 200), c: id % 200 });
-		}
-		return out.sort((a, b) => a.r - b.r || a.c - b.c);
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [open, find, matchCase, formulas, tab.id, wb.version]);
+	const matches = useSheetFindMatches({ wb, tabId: tab.id, query: find, enabled: open, matchCase, formulas });
 	const [index, setIndex] = useState(0);
+	useEffect(() => {
+		setIndex(0);
+		setMessage("");
+	}, [find, formulas, matchCase, open, tab.id]);
 
 	const next = () => {
 		if (!matches.length) return setMessage(t("No matches"));
@@ -52,11 +49,11 @@ export function FindDialog({ open, onClose, wb, tab, goTo }: Common & { wb: Work
 
 	return (
 		<Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-			<DialogContent className="sm:max-w-[440px]">
+			<DialogContent className="sm:max-w-md">
 				<DialogHeader><DialogTitle>{t("Find and replace")}</DialogTitle><DialogDescription>{t("Searches the current tab.")}</DialogDescription></DialogHeader>
 				<div className="space-y-3">
-					<Field htmlFor="" label={t("Find")}><Input value={find} autoFocus onChange={(event) => { setFind(event.target.value); setIndex(0); }} onKeyDown={(event) => event.key === "Enter" && next()} /></Field>
-					<Field htmlFor="" label={t("Replace with")}><Input value={replace} onChange={(event) => setReplace(event.target.value)} /></Field>
+					<Field htmlFor={findId} label={t("Find")}><Input id={findId} value={find} autoFocus onChange={(event) => setFind(event.target.value)} onKeyDown={(event) => event.key === "Enter" && !event.nativeEvent.isComposing && find && next()} /></Field>
+					<Field htmlFor={replaceId} label={t("Replace with")}><Input id={replaceId} value={replace} onChange={(event) => setReplace(event.target.value)} /></Field>
 					<label className="flex items-center gap-2 text-sm"><Checkbox checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} />{t("Match case")}</label>
 					<label className="flex items-center gap-2 text-sm"><Checkbox checked={formulas} onChange={(event) => setFormulas(event.target.checked)} />{t("Also search inside formulas")}</label>
 					<p className="min-h-5 text-sm text-fg-muted" role="status">{message}</p>

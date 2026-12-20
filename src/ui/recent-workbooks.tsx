@@ -88,7 +88,7 @@ export function RecentWorkbooks({ books, search, onChange, onError }: RecentWork
 							<th scope="col" className="text-right">
 								<DropdownMenu>
 									<DropdownMenuTrigger asChild>
-										<IconButton aria-label={t("Sheet views")}><MoreVertical className="size-5" aria-hidden /></IconButton>
+										<IconButton aria-label={t("Sheet views")}><MoreVertical className="size-5" weight="bold" aria-hidden /></IconButton>
 									</DropdownMenuTrigger>
 									<DropdownMenuContent>
 										{WORKBOOK_VIEWS.map((item) => (
