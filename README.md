@@ -60,9 +60,9 @@ This example builds a dedicated Docker instance with SQLite and storage in a per
 
 ## Browser tests
 
-With Sheets enabled and checked out at `packages/plugin-sheets`, run these commands from the Mailflare checkout. The suite seeds a demo account, so use disposable local storage.
+With Sheets enabled and checked out at `extensions/plugin-sheets`, run these commands from the Mailflare checkout. The suite seeds a demo account, so use disposable local storage.
 
 ```sh
 npx playwright install chromium
-MAILFLARE_TEST_STATE_PATH="$(mktemp -d)" npm run test:e2e -- --config packages/plugin-sheets/playwright.config.cts
+MAILFLARE_TEST_STATE_PATH="$(mktemp -d)" npm run test:e2e -- --config extensions/plugin-sheets/playwright.config.cts
 ```

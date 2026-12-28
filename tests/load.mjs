@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-const here = join(root, "packages/plugin-sheets/src");
+const here = join(root, "extensions/plugin-sheets/src");
 
 /** Bundles the pure parts of the app (no host imports) so tests run under plain node. */
 export async function load(name, entry) {

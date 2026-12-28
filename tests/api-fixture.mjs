@@ -8,7 +8,7 @@ const ACCOUNTS = ["owner", "editor", "commenter", "viewer", "outsider"];
 const migrations = fileURLToPath(new URL("../migrations/sqlite/", import.meta.url));
 
 const { app, newDatabase } = await loadApp("sheets-api", `
-	export { default as routes } from "./packages/plugin-sheets/src/routes.ts";
+	export { default as routes } from "./extensions/plugin-sheets/src/routes.ts";
 	export { withRequest } from "${REQUEST_CONTEXT}";
 `, {
 	// Supply the host session and bindings, leaving the routes, origin check and SQL real.
