@@ -24,7 +24,7 @@ Sheets is a collaborative spreadsheet app for Mailflare. Start from a blank grid
 
 Sheets uses Mailflare for sign-in, storage, and updates. You can run a dedicated Mailflare instance with Sheets as its only app or add Sheets to an installation you already use.
 
-The instructions below use Sheets `0.1.0` once its release is published. Use a Mailflare build with the real-time plugin SDK and Sheets toolbar support added after the `v0.6.2` release. Check [Sheets releases](https://github.com/coworkinc/sheets/releases) for the compatible Mailflare version when the tag is available.
+The instructions below use Sheets `0.2.0`. Use a Mailflare build with the real-time plugin SDK and Sheets toolbar support added after the `v0.6.2` release. Check [Sheets releases](https://github.com/coworkinc/sheets/releases) for the compatible Mailflare version when the tag is available.
 
 ## Install as the only app
 
@@ -37,7 +37,7 @@ This example builds a dedicated Docker instance with SQLite and storage in a per
    {
      "entry": "sheets",
      "plugins": {
-       "coworkinc/sheets": "0.1.0",
+       "coworkinc/sheets": "0.2.0",
        "email-smtp": "1.0.0"
      }
    }
@@ -54,7 +54,7 @@ This example builds a dedicated Docker instance with SQLite and storage in a per
 
 ## Add Sheets to an existing Mailflare installation
 
-1. In the `plugins` object of the installation's `mailflare.config.json`, add `"coworkinc/sheets": "0.1.0"`. Keep your existing entries and landing page. If `plugins` is empty or missing, first list the plugins your installation uses, because a nonempty list becomes the complete list for the build.
+1. In the `plugins` object of the installation's `mailflare.config.json`, add `"coworkinc/sheets": "0.2.0"`. Keep your existing entries and landing page. If `plugins` is empty or missing, first list the plugins your installation uses, because a nonempty list becomes the complete list for the build.
 2. Rebuild and redeploy the installation. For a source-built Docker deployment, use the two commands above. On other runtimes, use your usual Mailflare build and deployment process. Mailflare downloads the tagged plugin and applies its database migrations.
 3. Open **Sheets** from the apps menu or visit `/sheets`. If Sheets is switched off, turn it on in **Admin → System**. Keep Email enabled if you want to import from messages or use mail merge. See the [Mailflare plugin installation guide](https://github.com/coworkinc/mailflare/blob/main/docs/releasing-a-plugin.md#install-a-release).
 

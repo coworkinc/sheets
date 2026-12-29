@@ -2,7 +2,7 @@ import { definePlugin } from "@mailflare/plugin-sdk";
 
 export default definePlugin({
 	id: "sheets",
-	version: "0.1.1",
+	version: "0.2.0",
 	mailflare: ">=0.6.2",
 	name: "Sheets",
 	capabilities: ["realtime"],
