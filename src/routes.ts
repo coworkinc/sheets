@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordActivity } from "@mailflare/plugin-sdk/host/lib/activity/record";
 import { cellId } from "./engine/address";
 import { SheetsProblem } from "./model/ops";
 import { toSnapshot } from "./model/state";
@@ -66,8 +67,10 @@ export default {
 		}),
 	},
 	"sheets/[id]": {
-		GET: route(async (_request, { id }, scope) => {
+		GET: route(async (request, { id }, scope) => {
 			const { wb, role, state } = await loadForClient(scope, id);
+			// The editor asks with ?open=1 once per opening; reloads while it stays open are not views.
+			if (new URL(request.url).searchParams.get("open") === "1") await recordActivity(scope.env, { type: "sheets.viewed", actorUserId: scope.user.id, metadata: { documentId: id }, request });
 			return json({ id: wb.id, title: wb.title, starred: !!Number(wb.starred), trashed: !!Number(wb.trashed), revision: Number(wb.revision), role, viewerId: scope.user.id, snapshot: toSnapshot(state) });
 		}),
 		PATCH: route(async (request, { id }, scope) => {
@@ -77,6 +80,15 @@ export default {
 		}),
 		DELETE: route(async (_request, { id }, scope) => {
 			await deleteForever(scope, id);
+			return json({ ok: true });
+		}),
+	},
+	"sheets/[id]/export": {
+		/** The file is made in the browser; this only notes that it happened. */
+		POST: route(async (request, { id }, scope) => {
+			const { kind } = await body(request, z.object({ kind: z.enum(["xlsx", "ods", "csv", "tsv", "html", "print"]) }));
+			await open(scope, id);
+			await recordActivity(scope.env, { type: "sheets.exported", actorUserId: scope.user.id, metadata: { documentId: id, kind }, request });
 			return json({ ok: true });
 		}),
 	},

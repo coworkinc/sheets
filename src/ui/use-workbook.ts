@@ -71,7 +71,7 @@ export function useWorkbook(id: string) {
 
 	const load = useCallback(async (recordOpen = false, signal?: AbortSignal) => {
 		try {
-			const loaded = await sheetsApi<Loaded>("/" + encodeURIComponent(id), "GET", undefined, signal);
+			const loaded = await sheetsApi<Loaded>("/" + encodeURIComponent(id) + (recordOpen ? "?open=1" : ""), "GET", undefined, signal);
 			if (signal?.aborted || (signal && (sending.current || loaded.revision < known.current))) return false;
 			install(loaded);
 			if (recordOpen) {

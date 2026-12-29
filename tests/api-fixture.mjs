@@ -21,6 +21,7 @@ const { app, newDatabase } = await loadApp("sheets-api", `
 			export const getCurrentUser = async () => context.getStore().user;
 		`,
 		"@mailflare/plugin-sdk/host/db": 'export { getDb } from "./src/db/index.ts";',
+		"@mailflare/plugin-sdk/host/lib/activity/record": "export const recordActivity = async () => {}; export const recordActivities = async () => {}; export const isActivityOn = async () => {}; export const recordAccessDenied = async () => {}; export const markForwardDraft = async () => {}; export const recordForwardSent = async () => {}; export const recordEditSession = async () => {};",
 		"@mailflare/plugin-sdk/host/db/schema": 'export { users } from "./src/db/schema/index.ts";',
 		"@mailflare/plugin-sdk/host/lib/apps/gate": "export const appGate = (_id, handler) => handler;",
 		"@mailflare/plugin-sdk/host/lib/auth/cookies": `export { getCurrentUser } from "${REQUEST_CONTEXT}";`,

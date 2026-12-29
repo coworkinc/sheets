@@ -1,6 +1,7 @@
 import { isUniqueConstraintError } from "@mailflare/plugin-sdk";
 import { getDb } from "@mailflare/plugin-sdk/host/db";
 import { users } from "@mailflare/plugin-sdk/host/db/schema";
+import { recordActivity, recordEditSession } from "@mailflare/plugin-sdk/host/lib/activity/record";
 import { and, eq } from "drizzle-orm";
 import { blockOf, BLOCK_ROWS, cellCol, cellId, cellRow } from "../engine/address";
 import { lockViolation } from "../model/locks";
@@ -137,6 +138,7 @@ export async function createWorkbook(scope: Scope, input: { title: string; state
 		...blockStatements(scope.db, id, input.state, new Map(input.state.doc.tabs.map((tab) => [tab.id, "all" as const]))),
 	];
 	await scope.db.batch(statements);
+	await recordActivity(scope.env, { type: "sheets.created", actorUserId: scope.user.id, metadata: { documentId: id } });
 	return id;
 }
 
@@ -224,6 +226,7 @@ export async function applyBatch(scope: Scope, id: string, batch: Batch, options
 			throw error;
 		}
 		await notifyWorkbookRevision(scope, id, next);
+		await recordEditSession(scope.env, id, { type: "sheets.edited", actorUserId: scope.user.id, metadata: { documentId: id } });
 		return { revision: next, conflicts: result.conflicts, applied: result.applied.length };
 	}
 	throw new SheetsProblem("The sheet is busy. Try again.", 409);
@@ -277,12 +280,15 @@ export async function updateSettings(scope: Scope, id: string, input: { title?: 
 	const { wb, role } = await open(scope, id, "editor");
 	if ((input.trashed !== undefined || input.starred !== undefined) && role !== "owner") throw new SheetsProblem("Only the owner can do this.", 403);
 	await scope.db.prepare("UPDATE sheets_workbooks SET title = ?, starred = ?, trashed = ?, updated_at = ? WHERE id = ?").bind(input.title ?? wb.title, input.starred === undefined ? wb.starred : input.starred ? 1 : 0, input.trashed === undefined ? wb.trashed : input.trashed ? 1 : 0, nowSeconds(), id).run();
+	if (input.trashed === true && !Number(wb.trashed)) await recordActivity(scope.env, { type: "sheets.deleted", actorUserId: scope.user.id, metadata: { documentId: id, kind: "trash" } });
+	if (input.title !== undefined && input.title !== wb.title) await recordEditSession(scope.env, id, { type: "sheets.edited", actorUserId: scope.user.id, metadata: { documentId: id } });
 }
 
 export async function deleteForever(scope: Scope, id: string) {
 	const { wb, role } = await open(scope, id, "owner");
 	if (role !== "owner" || !Number(wb.trashed)) throw new SheetsProblem("Move the sheet to the trash first.", 409);
 	await removeWorkbooks(scope.db, [id]);
+	await recordActivity(scope.env, { type: "sheets.deleted", actorUserId: scope.user.id, metadata: { documentId: id, kind: "permanent" } });
 }
 
 async function removeWorkbooks(db: Database, ids: string[]) {

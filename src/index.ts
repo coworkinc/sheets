@@ -8,6 +8,14 @@ export default definePlugin({
 	capabilities: ["realtime"],
 	tables: ["sheets_workbooks", "sheets_blocks", "sheets_ops", "sheets_access", "sheets_comments", "sheets_proposals", "sheets_presence"],
 	registers: {
+		// Off until the administrator switches one on.
+		activities: [
+			{ type: "sheets.created", label: "Spreadsheet created" },
+			{ type: "sheets.viewed", label: "Spreadsheet viewed", description: "activity.switches.manyEntries" },
+			{ type: "sheets.edited", label: "Spreadsheet edited", description: "activity.switches.manyEntries" },
+			{ type: "sheets.exported", label: "Spreadsheet exported" },
+			{ type: "sheets.deleted", label: "Spreadsheet deleted" },
+		],
 		tools: async () => (await import("./server/tools")).sheetsTools,
 		"account.events": [{
 			id: "sheets-account",

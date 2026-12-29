@@ -28,7 +28,7 @@ import { usedExtent } from "../model/ops";
 import { newId } from "../model/state";
 import type { Style, TextRotation } from "../model/types";
 import { axisGroups, axisLimit } from "../model/workbook-features";
-import { issueText, useLocale, useT } from "./api";
+import { issueText, sheetsApi, useLocale, useT } from "./api";
 import { ColourSwatches } from "./colour-swatches";
 import { CELL_COLOURS, CELL_INK, COLOUR_LABEL } from "./colour-swatches-utils";
 import { exportCsv, exportHtml, exportOds, exportXlsx, printTab } from "./file-actions";
@@ -184,7 +184,13 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 	};
 	const numberFormat = active?.n ?? "general";
 	const fontSize = activeStyle?.fs ?? 10;
-	const print = () => printTab(state, wb.engine!.calc, tab.id, wb.meta.title);
+	// Files are made in the browser, so the server is told separately. Failing to tell it never stops the export.
+	const noteExport = (kind: "xlsx" | "ods" | "csv" | "tsv" | "html" | "print") => void sheetsApi("/" + encodeURIComponent(wb.id) + "/export", "POST", { kind }).catch(() => undefined);
+	const saveXlsx = () => { noteExport("xlsx"); return exportXlsx(state, wb.engine!.calc, wb.meta.title); };
+	const saveOds = () => { noteExport("ods"); return exportOds(state, wb.meta.title); };
+	const saveCsv = (delimiter = ",") => { noteExport(delimiter === "\t" ? "tsv" : "csv"); exportCsv(state, wb.engine!.calc, tab.id, wb.meta.title, delimiter); };
+	const saveHtml = () => { noteExport("html"); exportHtml(state, wb.engine!.calc, tab.id, wb.meta.title); };
+	const print = () => { noteExport("print"); printTab(state, wb.engine!.calc, tab.id, wb.meta.title); };
 	const formatNumber = (format: NumFmt) => run(formatOps(tab.id, rect, { n: format }), t("Format"));
 	const zoomOptions = SHEET_ZOOM_LEVELS.map((level) => ({ id: String(level), label: `${level}%`, icon: <ZoomIn className="size-4" />, selected: level === zoom, onSelect: () => setZoom(level) }));
 	const numberOptions = NUMBER_FORMATS.map((format) => {
@@ -325,14 +331,14 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 		{ id: "new-workbook", icon: <FileSpreadsheet className="size-4" />, label: t("New workbook…"), disabled: wb.saving !== "saved", onSelect: () => setCommandDialog("new") },
 		{ id: "copy-workbook", icon: <Copy className="size-4" />, label: t("Make a copy…"), disabled: wb.meta.trashed || wb.saving !== "saved", onSelect: () => setCommandDialog("copy") },
 		{ id: "name-version", icon: <Tag className="size-4" />, label: t("Name current version…"), disabled: !editable || wb.revision === 0 || wb.saving !== "saved", onSelect: () => setCommandDialog("version") },
-		{ id: "export-html", icon: <Globe2 className="size-4" />, label: t("Web page (.html)"), onSelect: () => exportHtml(state, wb.engine!.calc, tab.id, wb.meta.title) },
+		{ id: "export-html", icon: <Globe2 className="size-4" />, label: t("Web page (.html)"), onSelect: saveHtml },
 		{ id: "export-pdf", icon: <FileText className="size-4" />, label: t("Save as PDF…"), onSelect: print },
-		{ id: "export-ods", icon: <FileSpreadsheet className="size-4" />, label: t("OpenDocument values (.ods)"), onSelect: () => void exportOds(state, wb.meta.title).catch((error) => notice(issueText(error))) },
+		{ id: "export-ods", icon: <FileSpreadsheet className="size-4" />, label: t("OpenDocument values (.ods)"), onSelect: () => void saveOds().catch((error) => notice(issueText(error))) },
 	];
 	const fileImportCommand: ToolbarCommand = { id: "import-workbook", icon: <UploadCloud className="size-4" />, label: t("Import workbook…"), disabled: wb.saving !== "saved", onSelect: () => setCommandDialog("import") };
 	const detailsCommand: ToolbarCommand = { id: "workbook-details", icon: <Info className="size-4" />, label: t("Workbook details…"), onSelect: () => setCommandDialog("details") };
 	const settingsCommand: ToolbarCommand = { id: "workbook-settings", icon: <Settings className="size-4" />, label: t("Workbook settings…"), disabled: !editable, onSelect: () => setCommandDialog("settings") };
-	const printSelectionCommand: ToolbarCommand = { id: "print-selection", icon: <Printer className="size-4" />, label: t("Print selection…"), onSelect: () => printTab(state, wb.engine!.calc, tab.id, wb.meta.title, rect) };
+	const printSelectionCommand: ToolbarCommand = { id: "print-selection", icon: <Printer className="size-4" />, label: t("Print selection…"), onSelect: () => { noteExport("print"); printTab(state, wb.engine!.calc, tab.id, wb.meta.title, rect); } };
 	const copyLinkCommand: ToolbarCommand = { id: "copy-workbook-link", icon: <Link2 className="size-4" />, label: t("Copy workbook link"), requiresGesture: true, onSelect: async () => {
 		try { await navigator.clipboard.writeText(workbookLink(wb.id)); notice("Workbook link copied."); }
 		catch { notice("Clipboard access is unavailable."); }
@@ -450,9 +456,9 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 		{ id: "open-workbook", icon: <FolderInput className="size-4" />, label: t("Open workbook"), onSelect: () => { window.location.href = "/sheets"; } },
 		{ id: "rename", icon: <Pencil className="size-4" />, label: t("Rename workbook"), disabled: !editable, onSelect: () => { setMenusHidden(false); requestAnimationFrame(renameWorkbook); } },
 		{ id: "import", icon: <UploadCloud className="size-4" />, label: t("Import CSV or TSV as a new tab"), disabled: !editable, onSelect: () => fileInput.current?.click() },
-		{ id: "download-xlsx", icon: <FileSpreadsheet className="size-4" />, label: t("Download Excel workbook (.xlsx)"), onSelect: () => void exportXlsx(state, wb.engine!.calc, wb.meta.title) },
-		{ id: "download-csv", icon: <FileText className="size-4" />, label: t("Download current sheet (.csv)"), onSelect: () => exportCsv(state, wb.engine!.calc, tab.id, wb.meta.title) },
-		{ id: "download-tsv", icon: <FileText className="size-4" />, label: t("Download current sheet (.tsv)"), onSelect: () => exportCsv(state, wb.engine!.calc, tab.id, wb.meta.title, "\t") },
+		{ id: "download-xlsx", icon: <FileSpreadsheet className="size-4" />, label: t("Download Excel workbook (.xlsx)"), onSelect: () => void saveXlsx() },
+		{ id: "download-csv", icon: <FileText className="size-4" />, label: t("Download current sheet (.csv)"), onSelect: () => saveCsv() },
+		{ id: "download-tsv", icon: <FileText className="size-4" />, label: t("Download current sheet (.tsv)"), onSelect: () => saveCsv("\t") },
 		{ id: "select-all", icon: <SelectionAll className="size-4" />, label: t("Select all"), onSelect: () => { setSel(wholeSheet()); focusGrid(); } },
 		{ id: "clear-values", icon: <Eraser className="size-4" />, label: t("Clear values"), disabled: !editable, onSelect: () => run(clearOps(tab.id, rect, cells), t("Clear")) },
 		{ id: "clear-formatting", icon: <RemoveFormatting className="size-4" />, label: t("Clear formatting"), disabled: !editable, onSelect: () => run(formatOps(tab.id, rect, { s: null, n: null, d: null }), t("Clear formatting")) },
@@ -506,9 +512,9 @@ export function SheetsToolbar({ wb, tab, sel, setSel, open, hasFilter, clearFilt
 					<DropdownMenuSub>
 						<DropdownMenuSubTrigger icon={<Download className="size-4" />}>{t("Download")}</DropdownMenuSubTrigger>
 						<DropdownMenuSubContent density="compact">
-							<DropdownMenuItem icon={<FileSpreadsheet className="size-4" />} onSelect={() => void exportXlsx(state, wb.engine!.calc, wb.meta.title)}>{t("Excel workbook (.xlsx)")}</DropdownMenuItem>
-							<DropdownMenuItem icon={<FileText className="size-4" />} onSelect={() => exportCsv(state, wb.engine!.calc, tab.id, wb.meta.title)}>{t("Current sheet (.csv)")}</DropdownMenuItem>
-							<DropdownMenuItem icon={<FileText className="size-4" />} onSelect={() => exportCsv(state, wb.engine!.calc, tab.id, wb.meta.title, "\t")}>{t("Current sheet (.tsv)")}</DropdownMenuItem>
+							<DropdownMenuItem icon={<FileSpreadsheet className="size-4" />} onSelect={() => void saveXlsx()}>{t("Excel workbook (.xlsx)")}</DropdownMenuItem>
+							<DropdownMenuItem icon={<FileText className="size-4" />} onSelect={() => saveCsv()}>{t("Current sheet (.csv)")}</DropdownMenuItem>
+							<DropdownMenuItem icon={<FileText className="size-4" />} onSelect={() => saveCsv("\t")}>{t("Current sheet (.tsv)")}</DropdownMenuItem>
 							<MenuCommandItems commands={fileCommands.slice(3)} />
 						</DropdownMenuSubContent>
 					</DropdownMenuSub>
