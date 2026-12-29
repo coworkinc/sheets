@@ -11,8 +11,8 @@ export default definePlugin({
 		// Off until the administrator switches one on.
 		activities: [
 			{ type: "sheets.created", label: "Spreadsheet created" },
-			{ type: "sheets.viewed", label: "Spreadsheet viewed", description: "activity.switches.manyEntries" },
-			{ type: "sheets.edited", label: "Spreadsheet edited", description: "activity.switches.manyEntries" },
+			{ type: "sheets.viewed", label: "Spreadsheet viewed", description: "Logs every time someone opens a spreadsheet." },
+			{ type: "sheets.edited", label: "Spreadsheet edited", description: "Logs each editing session, not every save." },
 			{ type: "sheets.exported", label: "Spreadsheet exported" },
 			{ type: "sheets.deleted", label: "Spreadsheet deleted" },
 		],
