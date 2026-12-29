@@ -30,5 +30,5 @@
 	},
 	"dependencies": { "@mailflare/plugin-sdk": "*" },
 	"peerDependencies": { "drizzle-orm": "*", "next": "*", "react": "*", "react-dom": "*", "zod": "*" },
-	"license": "AGPL-3.0-only"
+	"license": "MIT"
 }
